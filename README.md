@@ -4,6 +4,16 @@ A CLI tool that scans Git repositories for vulnerabilities using [Trivy](https:/
 
 ---
 
+## Screenshots
+
+### Local run — two repos concurrently
+![Local output](screenshots/local-output.png)
+
+### Docker run
+![Docker output](screenshots/docker-output.png)
+
+---
+
 ## Quick Start
 
 ### Via Docker (recommended)
@@ -34,6 +44,8 @@ docker run --rm \
 ```bash
 # Requires: Python 3.11+, Trivy, git, graphviz
 
+python3 -m venv venv
+source venv/bin/activate
 pip install .
 code-guardian https://github.com/OWASP/NodeGoat -o ./output
 ```
@@ -77,16 +89,17 @@ For each repository, Code Guardian writes:
 - **`<repo>_result.json`** — full scan result: popularity, severity counts, vulnerability list
 - **`<repo>_deps.png`** — dependency graph with CRITICAL nodes highlighted in red
 
-Example stdout summary:
+Real output from scanning OWASP/NodeGoat and OWASP/railsgoat concurrently:
 
 ```
-╭─────────────────────────────────────────────────────────────────╮
-│               Code Guardian — Scan Summary                       │
-├──────────────────┬───────┬───────┬──────────┬──────┬───────┬────┤
-│ Repository       │ Stars │ Forks │ CRITICAL │ HIGH │ TOTAL │    │
-├──────────────────┼───────┼───────┼──────────┼──────┼───────┼────┤
-│ OWASP/NodeGoat   │ 1,821 │  892  │    3     │  12  │  27   │ ⚠  │
-╰──────────────────┴───────┴───────┴──────────┴──────┴───────┴────╯
+Code Guardian — Scan Summary
+╭───────────────────────────┬──────────┬──────────┬──────────┬──────┬────────┬─────┬───────┬────────────╮
+│ Repository                │ Stars ⭐ │ Forks 🍴 │ CRITICAL │ HIGH │ MEDIUM │ LOW │ Total │ Status     │
+├───────────────────────────┼──────────┼──────────┼──────────┼──────┼────────┼─────┼───────┼────────────┤
+│ OWASP/NodeGoat            │     2050 │     2588 │       10 │   39 │     17 │  10 │    76 │ ⚠ CRITICAL │
+├───────────────────────────┼──────────┼──────────┼──────────┼──────┼────────┼─────┼───────┼────────────┤
+│ OWASP/railsgoat           │      922 │      810 │        6 │   14 │     19 │   4 │    43 │ ⚠ CRITICAL │
+╰───────────────────────────┴──────────┴──────────┴──────────┴──────┴────────┴─────┴───────┴────────────╯
 ```
 
 ---
@@ -126,6 +139,8 @@ I considered SARIF (the standard security results format) but chose JSON for sim
 
 Graphviz `dot` layout (hierarchical/directed) fits dependency trees naturally. CRITICAL nodes are rendered with a red fill and bold border — not just red color — because color alone fails accessibility checks. The graph is capped at 200 edges: beyond that, the rendering becomes unreadable and the PNG file size explodes. We log a warning and render the most significant edges (first 200, which tend to be the most-depended-on packages).
 
+**Note on dependency edge population**: Trivy's `Dependencies` field is not populated for all ecosystems — notably npm (NodeGoat) and Ruby (railsgoat) did not produce edges in testing. In production, this would be supplemented with `npm ls --json` or `bundler-audit` for richer graph data. The graph renderer handles this gracefully by skipping the graph and logging a clear message rather than failing.
+
 ### CLI framework: `typer` over `argparse` / `click`
 
 `typer` is built on `click` but adds type annotation-driven argument parsing, which keeps the CLI definition concise and self-documenting. The `--fail-on-critical` flag is intentional for CI/CD integration — pipelines can use it to gate deployments on security posture.
@@ -138,6 +153,7 @@ Graphviz `dot` layout (hierarchical/directed) fits dependency trees naturally. C
 4. **`--since` flag** — only report vulnerabilities introduced after a given date
 5. **HTML report** — richer than JSON for human consumption
 6. **Webhook output** — POST results to a URL for pipeline integration
+7. **Richer dependency graphs** — supplement Trivy with ecosystem-native tools (`npm ls`, `pip-audit`, `bundler-audit`) for repos where Trivy doesn't populate dependency edges
 
 ---
 
@@ -164,6 +180,8 @@ tests/
 ## Running Tests
 
 ```bash
+python3 -m venv venv
+source venv/bin/activate
 pip install ".[dev]"
 pytest -v
 ```
